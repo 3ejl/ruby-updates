@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ruby. — Update Log</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --red: #e0142a;
+    --red-glow: rgba(224, 20, 42, 0.35);
+    --red-dim: rgba(224, 20, 42, 0.12);
+    --white: #ffffff;
+    --grey: #aaaaaa;
+    --dark: #0a0a0a;
+    --card-bg: rgba(255,255,255,0.04);
+    --card-border: rgba(255,255,255,0.07);
+  }
+
+  html, body {
+    min-height: 100vh;
+    background: var(--dark);
+    font-family: 'Outfit', sans-serif;
+    color: var(--white);
+    overflow-x: hidden;
+  }
+
+  /* ── STARFIELD ── */
+  canvas#stars {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* ── RED AMBIENT GLOW (bottom-center) ── */
+  .ambient {
+    position: fixed;
+    bottom: -120px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 700px;
+    height: 340px;
+    background: radial-gradient(ellipse at center, rgba(224,20,42,0.22) 0%, transparent 70%);
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* ── LAYOUT ── */
+  .page {
+    position: relative;
+    z-index: 1;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 60px 24px 100px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    text-align: center;
+    margin-bottom: 64px;
+    animation: fadeDown 0.8s ease both;
+  }
+  header .brand {
+    font-size: clamp(2.4rem, 5vw, 3.4rem);
+    font-weight: 800;
+    letter-spacing: -1px;
+  }
+  header .brand span { color: var(--red); text-shadow: 0 0 22px var(--red-glow); }
+  header .brand .cursor {
+    display: inline-block;
+    width: 3px;
+    height: 1em;
+    background: var(--red);
+    margin-left: 2px;
+    vertical-align: middle;
+    animation: blink 1s step-end infinite;
+  }
+  header p {
+    margin-top: 10px;
+    color: var(--grey);
+    font-size: 0.95rem;
+    font-weight: 300;
+    letter-spacing: 0.06em;
+  }
+
+  /* ── TIMELINE ── */
+  .timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .entry {
+    display: grid;
+    grid-template-columns: 120px 1px 1fr;
+    gap: 0 24px;
+    animation: fadeUp 0.6s ease both;
+  }
+  .entry:nth-child(1) { animation-delay: 0.1s; }
+  .entry:nth-child(2) { animation-delay: 0.2s; }
+  .entry:nth-child(3) { animation-delay: 0.3s; }
+  .entry:nth-child(4) { animation-delay: 0.4s; }
+  .entry:nth-child(5) { animation-delay: 0.5s; }
+  .entry:nth-child(6) { animation-delay: 0.6s; }
+
+  /* date column */
+  .entry-date {
+    text-align: right;
+    padding-top: 28px;
+    font-size: 0.78rem;
+    color: var(--grey);
+    font-weight: 400;
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+    user-select: none;
+  }
+
+  /* line column */
+  .entry-line {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .entry-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--red);
+    box-shadow: 0 0 10px var(--red-glow);
+    margin-top: 31px;
+    flex-shrink: 0;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+  }
+  .entry:hover .entry-dot {
+    transform: scale(1.5);
+    box-shadow: 0 0 20px var(--red-glow);
+  }
+  .entry-track {
+    flex: 1;
+    width: 1px;
+    background: linear-gradient(to bottom, rgba(224,20,42,0.4), rgba(255,255,255,0.06));
+    min-height: 20px;
+  }
+  .entry:last-child .entry-track { display: none; }
+
+  /* card */
+  .entry-card {
+    margin: 16px 0 28px;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 22px 26px;
+    backdrop-filter: blur(6px);
+    transition: border-color 0.3s ease, background 0.3s ease, transform 0.3s ease;
+    cursor: default;
+  }
+  .entry-card:hover {
+    border-color: rgba(224,20,42,0.35);
+    background: rgba(224,20,42,0.06);
+    transform: translateX(4px);
+  }
+
+  .entry-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .badge {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border-radius: 99px;
+    flex-shrink: 0;
+  }
+  .badge.major  { background: var(--red);              color: #fff; }
+  .badge.minor  { background: rgba(224,20,42,0.18);    color: var(--red); border: 1px solid rgba(224,20,42,0.35); }
+  .badge.fix    { background: rgba(255,255,255,0.08);  color: var(--grey); border: 1px solid rgba(255,255,255,0.12); }
+  .badge.beta   { background: rgba(255,180,0,0.15);    color: #ffb400;  border: 1px solid rgba(255,180,0,0.35); }
+
+  .entry-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--white);
+  }
+
+  .entry-version {
+    margin-left: auto;
+    font-size: 0.75rem;
+    color: var(--grey);
+    font-weight: 300;
+    white-space: nowrap;
+  }
+
+  .entry-body {
+    font-size: 0.88rem;
+    color: #c0c0c0;
+    line-height: 1.7;
+    font-weight: 300;
+  }
+  .entry-body ul {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .entry-body ul li::before {
+    content: '▸';
+    color: var(--red);
+    margin-right: 8px;
+    font-size: 0.75em;
+  }
+
+  /* ── ADD BUTTON ── */
+  .add-wrap {
+    display: flex;
+    justify-content: center;
+    margin-top: 48px;
+    animation: fadeUp 0.7s ease 0.5s both;
+  }
+  .btn-add {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: transparent;
+    border: 1px solid rgba(224,20,42,0.5);
+    color: var(--red);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    padding: 13px 32px;
+    border-radius: 99px;
+    cursor: pointer;
+    transition: background 0.25s, box-shadow 0.25s, transform 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-add::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--red);
+    opacity: 0;
+    transition: opacity 0.25s;
+    border-radius: inherit;
+  }
+  .btn-add:hover::before { opacity: 1; }
+  .btn-add:hover { color: #fff; box-shadow: 0 0 28px var(--red-glow); transform: translateY(-2px); }
+  .btn-add span { position: relative; }
+  .btn-add .plus { font-size: 1.3rem; line-height: 1; position: relative; }
+
+  /* ── MODAL ── */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(4px);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: #111;
+    border: 1px solid rgba(224,20,42,0.3);
+    border-radius: 18px;
+    padding: 36px 32px;
+    width: min(520px, 92vw);
+    box-shadow: 0 0 60px rgba(224,20,42,0.15);
+    animation: modalIn 0.3s cubic-bezier(.22,1,.36,1) both;
+  }
+  @keyframes modalIn { from { opacity:0; transform:scale(0.93) translateY(16px); } to { opacity:1; transform:none; } }
+  .modal h2 { font-size: 1.25rem; font-weight: 700; margin-bottom: 22px; }
+  .modal h2 span { color: var(--red); }
+
+  .form-group { margin-bottom: 16px; }
+  .form-group label { display: block; font-size: 0.8rem; color: var(--grey); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 7px; }
+  .form-group input,
+  .form-group textarea,
+  .form-group select {
+    width: 100%;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 9px;
+    color: var(--white);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.9rem;
+    padding: 11px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    resize: vertical;
+  }
+  .form-group input:focus,
+  .form-group textarea:focus,
+  .form-group select:focus { border-color: var(--red); }
+  .form-group select option { background: #111; }
+  .form-group textarea { min-height: 90px; }
+
+  .modal-actions { display: flex; gap: 12px; margin-top: 24px; justify-content: flex-end; }
+  .btn-cancel {
+    background: transparent;
+    border: 1px solid rgba(255,255,255,0.12);
+    color: var(--grey);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.88rem;
+    padding: 10px 22px;
+    border-radius: 99px;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .btn-cancel:hover { border-color: rgba(255,255,255,0.3); color: #fff; }
+  .btn-confirm {
+    background: var(--red);
+    border: none;
+    color: #fff;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.88rem;
+    font-weight: 700;
+    padding: 10px 28px;
+    border-radius: 99px;
+    cursor: pointer;
+    box-shadow: 0 0 18px var(--red-glow);
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  .btn-confirm:hover { opacity: 0.85; transform: translateY(-1px); }
+
+  /* ── PASSWORD MODAL ── */
+  .pw-modal {
+    background: #111;
+    border: 1px solid rgba(224,20,42,0.3);
+    border-radius: 18px;
+    padding: 36px 32px;
+    width: min(400px, 92vw);
+    box-shadow: 0 0 60px rgba(224,20,42,0.15);
+    animation: modalIn 0.3s cubic-bezier(.22,1,.36,1) both;
+    text-align: center;
+  }
+  .pw-modal .lock-icon {
+    font-size: 2.2rem;
+    margin-bottom: 14px;
+    display: block;
+  }
+  .pw-modal h2 { font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; }
+  .pw-modal h2 span { color: var(--red); }
+  .pw-modal p { font-size: 0.82rem; color: var(--grey); margin-bottom: 22px; font-weight: 300; }
+  .pw-input-wrap { position: relative; margin-bottom: 8px; }
+  .pw-input-wrap input {
+    width: 100%;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 9px;
+    color: var(--white);
+    font-family: 'Outfit', sans-serif;
+    font-size: 1rem;
+    padding: 12px 16px;
+    outline: none;
+    letter-spacing: 0.15em;
+    text-align: center;
+    transition: border-color 0.2s;
+  }
+  .pw-input-wrap input:focus { border-color: var(--red); }
+  .pw-input-wrap input.shake {
+    animation: shake 0.4s ease;
+    border-color: var(--red) !important;
+  }
+  .pw-error {
+    font-size: 0.78rem;
+    color: var(--red);
+    min-height: 18px;
+    margin-bottom: 16px;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .pw-error.show { opacity: 1; }
+  .btn-unlock {
+    width: 100%;
+    background: var(--red);
+    border: none;
+    color: #fff;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    padding: 12px;
+    border-radius: 99px;
+    cursor: pointer;
+    box-shadow: 0 0 18px var(--red-glow);
+    transition: opacity 0.2s, transform 0.2s;
+    letter-spacing: 0.05em;
+  }
+  .btn-unlock:hover { opacity: 0.85; transform: translateY(-1px); }
+  @keyframes shake {
+    0%,100%{transform:translateX(0)}
+    20%{transform:translateX(-8px)}
+    40%{transform:translateX(8px)}
+    60%{transform:translateX(-5px)}
+    80%{transform:translateX(5px)}
+  }
+
+  /* ── KEYFRAMES ── */
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+  @keyframes fadeDown { from{opacity:0;transform:translateY(-20px)} to{opacity:1;transform:none} }
+  @keyframes fadeUp   { from{opacity:0;transform:translateY(20px)}  to{opacity:1;transform:none} }
+
+  /* ── RESPONSIVE ── */
+  @media(max-width:520px){
+    .entry { grid-template-columns: 76px 1px 1fr; gap: 0 14px; }
+    .entry-date { font-size: 0.7rem; }
+    .entry-card { padding: 16px 18px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="stars"></canvas>
+<div class="ambient"></div>
+
+<div class="page">
+  <header>
+    <div class="brand">Welcome to <span>Ruby.</span><span class="cursor"></span></div>
+    <p>Enjoy Countless Of Games And Enjoyment Here!</p>
+  </header>
+
+  <div class="timeline" id="timeline">
+
+    <div class="entry">
+      <div class="entry-date">Mar 2<br>2026</div>
+      <div class="entry-line"><div class="entry-dot"></div><div class="entry-track"></div></div>
+      <div class="entry-card">
+        <div class="entry-header">
+          <span class="badge major">Major</span>
+          <span class="entry-title">Ruby Platform Launch</span>
+          <span class="entry-version">v1.0.0</span>
+        </div>
+        <div class="entry-body">
+          <ul>
+            <li>Official public launch of the Ruby platform</li>
+            <li>Game library with 50+ titles available at launch</li>
+            <li>User profiles and achievement system introduced</li>
+            <li>Matchmaking & leaderboard infrastructure live</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="entry">
+      <div class="entry-date">Feb 18<br>2026</div>
+      <div class="entry-line"><div class="entry-dot"></div><div class="entry-track"></div></div>
+      <div class="entry-card">
+        <div class="entry-header">
+          <span class="badge beta">Beta</span>
+          <span class="entry-title">Closed Beta Opens</span>
+          <span class="entry-version">v0.9.2</span>
+        </div>
+        <div class="entry-body">
+          <ul>
+            <li>1,000 selected players joined the closed beta</li>
+            <li>Real-time multiplayer stress testing completed</li>
+            <li>New dark UI overhaul shipped based on feedback</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="entry">
+      <div class="entry-date">Feb 5<br>2026</div>
+      <div class="entry-line"><div class="entry-dot"></div><div class="entry-track"></div></div>
+      <div class="entry-card">
+        <div class="entry-header">
+          <span class="badge minor">Minor</span>
+          <span class="entry-title">Performance Improvements</span>
+          <span class="entry-version">v0.8.5</span>
+        </div>
+        <div class="entry-body">
+          <ul>
+            <li>Reduced load times by ~40% across all game modes</li>
+            <li>Memory usage optimizations for low-end devices</li>
+            <li>Smoother lobby transitions and animations</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="entry">
+      <div class="entry-date">Jan 20<br>2026</div>
+      <div class="entry-line"><div class="entry-dot"></div><div class="entry-track"></div></div>
+      <div class="entry-card">
+        <div class="entry-header">
+          <span class="badge fix">Fix</span>
+          <span class="entry-title">Bug Fixes & Stability</span>
+          <span class="entry-version">v0.8.1</span>
+        </div>
+        <div class="entry-body">
+          <ul>
+            <li>Fixed crash on game lobby disconnect edge case</li>
+            <li>Resolved leaderboard score duplication issue</li>
+            <li>Chat system emoji rendering fixed on mobile</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="add-wrap">
+    <button class="btn-add" onclick="openModal()">
+      <span class="plus">+</span>
+      <span>Add Update</span>
+    </button>
+  </div>
+</div>
+
+<!-- Password Modal -->
+<div class="modal-overlay" id="pwOverlay">
+  <div class="pw-modal">
+    <span class="lock-icon">🔒</span>
+    <h2>Admin <span>Access</span></h2>
+    <p>This area is restricted. Enter the password to continue.</p>
+    <div class="pw-input-wrap">
+      <input type="password" id="pw-input" placeholder="••••••••" onkeydown="if(event.key==='Enter')checkPassword()">
+    </div>
+    <div class="pw-error" id="pw-error">Incorrect password. Try again.</div>
+    <button class="btn-unlock" onclick="checkPassword()">Unlock</button>
+  </div>
+</div>
+
+<!-- Update Modal -->
+<div class="modal-overlay" id="modalOverlay" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <h2>New <span>Update</span> Entry</h2>
+    <div class="form-group">
+      <label>Title</label>
+      <input type="text" id="inp-title" placeholder="e.g. New Game Mode Added">
+    </div>
+    <div class="form-group">
+      <label>Date</label>
+      <input type="text" id="inp-date" placeholder="e.g. Mar 10, 2026">
+    </div>
+    <div class="form-group">
+      <label>Version</label>
+      <input type="text" id="inp-version" placeholder="e.g. v1.1.0">
+    </div>
+    <div class="form-group">
+      <label>Type</label>
+      <select id="inp-type">
+        <option value="major">Major</option>
+        <option value="minor">Minor</option>
+        <option value="fix">Fix</option>
+        <option value="beta">Beta</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Changes (one per line)</label>
+      <textarea id="inp-changes" placeholder="Feature one&#10;Feature two&#10;Feature three"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-confirm" onclick="addEntry()">Publish</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ── STARFIELD ── */
+const canvas = document.getElementById('stars');
+const ctx = canvas.getContext('2d');
+let stars = [];
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+function initStars(n = 180) {
+  stars = Array.from({ length: n }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    r: Math.random() * 1.3 + 0.3,
+    a: Math.random(),
+    vx: (Math.random() - 0.5) * 0.22,
+    vy: (Math.random() - 0.5) * 0.22,
+    twinkleSpeed: Math.random() * 0.008 + 0.003,
+    twinkleDir: Math.random() > 0.5 ? 1 : -1,
+  }));
+}
+initStars();
+
+function drawStars() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  stars.forEach(s => {
+    s.x += s.vx;
+    s.y += s.vy;
+    s.a += s.twinkleSpeed * s.twinkleDir;
+    if (s.a >= 1 || s.a <= 0.1) s.twinkleDir *= -1;
+    if (s.x < 0) s.x = canvas.width;
+    if (s.x > canvas.width) s.x = 0;
+    if (s.y < 0) s.y = canvas.height;
+    if (s.y > canvas.height) s.y = 0;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,255,255,${s.a.toFixed(2)})`;
+    ctx.fill();
+  });
+  requestAnimationFrame(drawStars);
+}
+drawStars();
+
+/* ── PASSWORD ── */
+// ⬇️ CHANGE YOUR PASSWORD HERE
+const ADMIN_PASSWORD = 'Ruby2026';
+
+function openModal() {
+  // Show password gate first
+  document.getElementById('pw-input').value = '';
+  document.getElementById('pw-error').classList.remove('show');
+  document.getElementById('pwOverlay').classList.add('open');
+  setTimeout(() => document.getElementById('pw-input').focus(), 100);
+}
+
+function checkPassword() {
+  const val = document.getElementById('pw-input').value;
+  if (val === ADMIN_PASSWORD) {
+    document.getElementById('pwOverlay').classList.remove('open');
+    document.getElementById('modalOverlay').classList.add('open');
+  } else {
+    const inp = document.getElementById('pw-input');
+    inp.classList.remove('shake');
+    void inp.offsetWidth; // reflow to restart animation
+    inp.classList.add('shake');
+    document.getElementById('pw-error').classList.add('show');
+    inp.value = '';
+    setTimeout(() => inp.classList.remove('shake'), 400);
+  }
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+function handleOverlayClick(e) {
+  if (e.target === e.currentTarget) closeModal();
+}
+
+function addEntry() {
+  const title   = document.getElementById('inp-title').value.trim();
+  const date    = document.getElementById('inp-date').value.trim();
+  const version = document.getElementById('inp-version').value.trim();
+  const type    = document.getElementById('inp-type').value;
+  const changes = document.getElementById('inp-changes').value.trim();
+
+  if (!title || !date) { alert('Please fill in at least a title and date.'); return; }
+
+  const items = changes ? changes.split('\n').filter(l => l.trim()) : [];
+  const liHTML = items.map(i => `<li>${i.trim()}</li>`).join('');
+
+  const entry = document.createElement('div');
+  entry.className = 'entry';
+  entry.style.animation = 'fadeUp 0.5s ease both';
+  entry.innerHTML = `
+    <div class="entry-date">${date}</div>
+    <div class="entry-line"><div class="entry-dot"></div><div class="entry-track"></div></div>
+    <div class="entry-card">
+      <div class="entry-header">
+        <span class="badge ${type}">${type.charAt(0).toUpperCase()+type.slice(1)}</span>
+        <span class="entry-title">${title}</span>
+        ${version ? `<span class="entry-version">${version}</span>` : ''}
+      </div>
+      ${liHTML ? `<div class="entry-body"><ul>${liHTML}</ul></div>` : ''}
+    </div>`;
+
+  const timeline = document.getElementById('timeline');
+  timeline.insertBefore(entry, timeline.firstChild);
+
+  // clear form
+  ['inp-title','inp-date','inp-version','inp-changes'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('inp-type').value = 'major';
+  closeModal();
+}
+</script>
+</body>
+</html>
